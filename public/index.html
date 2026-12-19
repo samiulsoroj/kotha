@@ -1,0 +1,535 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Kotha — talk to a random stranger, voice only</title>
+<meta name="description" content="Voice-only chat with one random stranger. No typing, no signup.">
+<meta name="theme-color" content="#0e1013">
+<style>
+:root{--bg:#0e1013;--panel:#171a1f;--line:#262a31;--text:#eef0f3;--muted:#9aa1ab;--accent:#2dd4a7;--ink:#05261c;--danger:#ff6161;--mine:#123a30;--theirs:#1d2128}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;background:var(--bg);color:var(--text);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans Bengali",sans-serif;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.hidden{display:none!important}
+#app{height:100dvh;max-width:560px;margin:0 auto;display:flex;flex-direction:column}
+.screen{flex:1;display:flex;flex-direction:column;min-height:0}
+
+/* Home */
+#home{justify-content:center;padding:32px 24px;gap:22px}
+.logo{font-size:44px;font-weight:800;letter-spacing:-1.5px}
+.logo span{color:var(--accent)}
+.tag{font-size:20px;color:var(--muted);margin-top:-12px}
+.rules{list-style:none;padding:0;display:grid;gap:10px}
+.rules li{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;gap:12px;align-items:flex-start}
+.rules b{display:block}
+.rules small{color:var(--muted)}
+.agree{display:flex;gap:10px;align-items:center;color:var(--muted);cursor:pointer}
+.agree input{width:20px;height:20px;accent-color:var(--accent)}
+.primary{background:var(--accent);color:var(--ink);font-weight:700;border-radius:999px;padding:16px 24px;font-size:18px}
+.primary:disabled{opacity:.35;cursor:not-allowed}
+
+/* Chat */
+header{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--line)}
+.brand{font-weight:800;font-size:20px;letter-spacing:-.5px}
+.brand span{color:var(--accent)}
+.online{color:var(--muted);font-size:14px}
+.online::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--accent);margin-right:6px;vertical-align:1px}
+#status{padding:8px 16px;font-size:14px;color:var(--muted);min-height:37px;display:flex;align-items:center;gap:8px}
+#status.live{color:var(--accent)}
+#log{flex:1;overflow-y:auto;padding:12px 16px 28px;display:flex;flex-direction:column;gap:22px}
+.sys{align-self:center;font-size:13px;color:var(--muted);background:var(--panel);padding:6px 14px;border-radius:999px;text-align:center}
+.msg{display:flex;align-items:center;gap:10px;padding:10px 14px 10px 10px;border-radius:20px;max-width:88%;position:relative}
+.msg.mine{align-self:flex-end;background:var(--mine);border-bottom-right-radius:6px}
+.msg.theirs{align-self:flex-start;background:var(--theirs);border-bottom-left-radius:6px}
+.play{width:42px;height:42px;border-radius:50%;background:var(--accent);color:var(--ink);display:grid;place-items:center;flex:none}
+.play svg{width:18px;height:18px}
+.play:disabled{opacity:.4}
+.wave{display:flex;align-items:center;gap:2px;height:32px;width:150px}
+.wave i{flex:1;background:#ffffff38;border-radius:2px;min-height:3px;transition:background .1s}
+.wave i.on{background:var(--accent)}
+.dur{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums;min-width:32px}
+.st{position:absolute;bottom:-18px;font-size:11px;color:var(--muted);white-space:nowrap}
+.mine .st{right:8px}.theirs .st{left:8px}
+.st.err{color:var(--danger)}
+
+footer{padding:14px 16px calc(14px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.side{min-width:84px;padding:11px 14px;border-radius:999px;background:var(--panel);border:1px solid var(--line);font-size:14px;font-weight:600}
+.side.danger{color:var(--danger)}
+.round{border-radius:50%;background:var(--accent);color:var(--ink);display:grid;place-items:center;flex:none}
+.mic{width:78px;height:78px}
+.mic svg{width:34px;height:34px}
+.send{width:66px;height:66px;box-shadow:0 0 0 calc(var(--lvl,0) * 22px) #2dd4a73a;transition:box-shadow .08s linear}
+.send svg{width:28px;height:28px}
+.cancel{width:52px;height:52px;background:var(--panel);border:1px solid var(--line);color:var(--danger)}
+.cancel svg{width:22px;height:22px}
+.recinfo{display:flex;align-items:center;gap:10px;font-variant-numeric:tabular-nums;font-size:22px;font-weight:600}
+.dot{width:12px;height:12px;border-radius:50%;background:var(--danger);animation:blink 1s infinite}
+.hint{text-align:center;font-size:12px;color:var(--muted);margin-top:8px}
+.center{display:flex;justify-content:center;align-items:center;gap:12px}
+.spinner{width:18px;height:18px;border:3px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:spin 1s linear infinite;flex:none}
+.link{color:var(--muted);font-size:14px;text-decoration:underline}
+#toast{position:fixed;left:50%;bottom:140px;transform:translateX(-50%);background:#000d;border:1px solid var(--line);padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw;text-align:center}
+#toast.show{opacity:1}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes blink{50%{opacity:.2}}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- Home screen -->
+  <section id="home" class="screen">
+    <h1 class="logo">Kotha<span>.</span></h1>
+    <p class="tag">Talk to a random stranger.<br>No typing — only your voice.</p>
+    <ul class="rules">
+      <li><span>🎙️</span><div><b>Voice notes only</b><small>Record, send, listen. There is no text box.</small></div></li>
+      <li><span>🫥</span><div><b>Anonymous</b><small>No signup. Voice notes are not saved anywhere.</small></div></li>
+      <li><span>🛡️</span><div><b>Be kind, stay safe</b><small>Don't share your number, address or photos. Report anyone who makes you uncomfortable.</small></div></li>
+    </ul>
+    <label class="agree"><input type="checkbox" id="agree"> I'm 18 or older and I'll follow these rules.</label>
+    <button class="primary" id="startBtn" disabled>Start talking</button>
+  </section>
+
+  <!-- Chat screen -->
+  <section id="chat" class="screen hidden">
+    <header>
+      <div class="brand">Kotha<span>.</span></div>
+      <div class="online" id="online">— online</div>
+    </header>
+    <div id="status"></div>
+    <main id="log" aria-live="polite"></main>
+
+    <footer>
+      <!-- Looking for someone -->
+      <div id="barSearching" class="center hidden">
+        <div class="spinner"></div><span>Looking for a stranger…</span>
+        <button class="side" id="cancelSearch">Cancel</button>
+      </div>
+
+      <!-- In a chat -->
+      <div id="barChat" class="hidden">
+        <div class="row">
+          <button class="side" id="nextBtn">Next</button>
+          <button class="round mic" id="micBtn" aria-label="Record a voice note">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Zm5-3a1 1 0 1 1 2 0 7 7 0 0 1-6 6.93V21h2a1 1 0 1 1 0 2H9a1 1 0 1 1 0-2h2v-2.07A7 7 0 0 1 5 12a1 1 0 1 1 2 0 5 5 0 0 0 10 0Z"/></svg>
+          </button>
+          <button class="side danger" id="reportBtn">Report</button>
+        </div>
+        <p class="hint">Tap the mic to record, tap send when you're done.</p>
+      </div>
+
+      <!-- Recording -->
+      <div id="barRec" class="hidden">
+        <div class="row">
+          <button class="round cancel" id="recCancel" aria-label="Delete recording">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+          </button>
+          <div class="recinfo"><span class="dot"></span><span id="recTime">0:00</span></div>
+          <button class="round send" id="recSend" aria-label="Send voice note">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M3.4 20.4 21 12 3.4 3.6 3 10l12 2-12 2z"/></svg>
+          </button>
+        </div>
+        <p class="hint" id="recHint">Recording… max 60 seconds</p>
+      </div>
+
+      <!-- Chat ended -->
+      <div id="barEnded" class="hidden">
+        <div class="center"><button class="primary" id="newBtn">Find a new stranger</button></div>
+        <p class="hint"><button class="link" id="homeBtn">Back to home</button></p>
+      </div>
+    </footer>
+  </section>
+</div>
+<div id="toast" role="status"></div>
+
+<script>
+// All on-screen messages in one place — translate these to Bangla if you like.
+const T = {
+  searching: "Looking for a stranger…",
+  connected: "You're connected! Send a voice note to say hi 👋",
+  live: "Talking to a stranger",
+  recording: "Stranger is recording a voice note…",
+  left: "Stranger left the chat.",
+  youLeft: "You left the chat.",
+  reported: "Thanks for reporting. Finding someone new…",
+  lost: "Your connection dropped. Find a new stranger to continue.",
+  banned: "Several people reported you. Please try again later.",
+  tooShort: "Too short — record a little longer.",
+  slow: "Slow down a little.",
+  noMic: "Microphone is blocked. Allow mic access in your browser settings, then try again.",
+  noRecorder: "Your browser can't record audio. Try the latest Chrome or Safari.",
+  cantPlay: "Can't play on this browser",
+  sendFail: "Not sent — try again",
+  sending: "Sending…",
+  confirmNext: "Leave this chat and find someone new?",
+  confirmReport: "Report this stranger? You won't be matched with them again.",
+};
+
+const ICON = {
+  play: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg>',
+  pause: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>',
+};
+
+const $ = (s) => document.querySelector(s);
+const log = $("#log");
+
+function uid() {
+  if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+  return Array.from({ length: 32 }, () => Math.floor(Math.random() * 16).toString(16)).join("");
+}
+const deviceId = (() => {
+  try {
+    let d = localStorage.getItem("kotha_device");
+    if (!d) { d = uid(); localStorage.setItem("kotha_device", d); }
+    return d;
+  } catch { return uid(); }
+})();
+
+let me = null;            // { id, token } from the server
+let state = "idle";       // idle | searching | chatting | ended
+let maxSeconds = 60;
+let es = null;
+let wantFind = false;
+let audioCtx = null;
+
+// ---------- UI helpers ----------
+function toast(msg) {
+  const t = $("#toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => t.classList.remove("show"), 2800);
+}
+function sys(text) {
+  const el = document.createElement("div");
+  el.className = "sys";
+  el.textContent = text;
+  log.append(el);
+  log.scrollTop = log.scrollHeight;
+}
+function setStatus(text, live = false) {
+  const s = $("#status");
+  s.textContent = text;
+  s.classList.toggle("live", live);
+}
+function setOnline(n) { $("#online").textContent = `${n.toLocaleString()} online`; }
+function fmt(sec) {
+  sec = Math.max(0, Math.round(sec));
+  return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
+}
+function showBar(name) {
+  for (const b of ["Searching", "Chat", "Rec", "Ended"]) $("#bar" + b).classList.toggle("hidden", b !== name);
+}
+function setState(s) {
+  state = s;
+  if (s === "searching") { showBar("Searching"); setStatus(T.searching); }
+  if (s === "chatting") { showBar("Chat"); setStatus(T.live, true); }
+  if (s === "ended") { showBar("Ended"); setStatus(""); }
+  if (s === "idle") { showBar(null); setStatus(""); }
+}
+
+let partnerRecTimer;
+function setPartnerRecording(on) {
+  if (state !== "chatting") return;
+  clearTimeout(partnerRecTimer);
+  if (on) {
+    setStatus(T.recording, true);
+    partnerRecTimer = setTimeout(() => setStatus(T.live, true), (maxSeconds + 5) * 1000);
+  } else setStatus(T.live, true);
+}
+
+// A short "ding" when a voice note arrives.
+function ding() {
+  try {
+    if (!audioCtx) return;
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.frequency.value = 880; o.type = "sine";
+    g.gain.setValueAtTime(0.0001, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.15, audioCtx.currentTime + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.25);
+    o.connect(g).connect(audioCtx.destination);
+    o.start(); o.stop(audioCtx.currentTime + 0.3);
+  } catch {}
+  if (navigator.vibrate) navigator.vibrate(40);
+}
+
+// ---------- Server connection ----------
+function connect() {
+  es = new EventSource("/events?d=" + encodeURIComponent(deviceId));
+  es.addEventListener("hello", (e) => {
+    const d = JSON.parse(e.data);
+    const wasActive = me && (state === "chatting" || state === "searching");
+    me = { id: d.id, token: d.token };
+    maxSeconds = d.maxSeconds;
+    $("#recHint").textContent = `Recording… max ${maxSeconds} seconds`;
+    setOnline(d.online);
+    if (wasActive) { stopRecording(true); setState("ended"); sys(T.lost); }
+    if (wantFind) { wantFind = false; find(); }
+  });
+  es.addEventListener("waiting", () => setState("searching"));
+  es.addEventListener("matched", () => { clearLog(); setState("chatting"); sys(T.connected); ding(); });
+  es.addEventListener("partner_left", () => { stopRecording(true); setState("ended"); sys(T.left); });
+  es.addEventListener("recording", (e) => setPartnerRecording(JSON.parse(e.data).on));
+  es.addEventListener("voice", (e) => addIncoming(JSON.parse(e.data)));
+  es.addEventListener("online", (e) => setOnline(JSON.parse(e.data).online));
+  es.addEventListener("banned", () => { setState("ended"); sys(T.banned); });
+}
+
+async function api(route, { body, headers = {} } = {}) {
+  if (!me) return { ok: false };
+  try {
+    const r = await fetch("/api/" + route, {
+      method: "POST",
+      headers: { "x-id": me.id, "x-token": me.token, ...headers },
+      body,
+    });
+    let j = {};
+    try { j = await r.json(); } catch {}
+    return { ok: r.ok, status: r.status, ...j };
+  } catch { return { ok: false, error: "network" }; }
+}
+
+function find() {
+  if (!me) { wantFind = true; setState("searching"); return; }
+  clearLog();
+  setState("searching");
+  api("find");
+}
+
+// ---------- Voice note bubbles ----------
+const player = new Audio();
+let urls = [];
+let playing = null; // { el, seconds }
+
+function clearLog() {
+  player.pause();
+  player.removeAttribute("src");
+  playing = null;
+  urls.forEach((u) => URL.revokeObjectURL(u));
+  urls = [];
+  log.innerHTML = "";
+}
+
+function addBubble({ mine, url, seconds, status, err }) {
+  urls.push(url);
+  const el = document.createElement("div");
+  el.className = "msg " + (mine ? "mine" : "theirs");
+  let bars = "";
+  for (let i = 0; i < 28; i++) {
+    const h = 25 + Math.round(Math.abs(Math.sin(i * 1.7 + seconds * 3.1 + Math.random())) * 75);
+    bars += `<i style="height:${h}%"></i>`;
+  }
+  el.innerHTML = `<button class="play" aria-label="Play voice note">${ICON.play}</button>
+    <div class="wave">${bars}</div><span class="dur">${fmt(seconds)}</span><small class="st"></small>`;
+  setBubbleStatus(el, status, err);
+  const btn = el.querySelector(".play");
+  if (err && !mine) btn.disabled = true;
+  btn.onclick = () => togglePlay(el, url, seconds);
+  log.append(el);
+  log.scrollTop = log.scrollHeight;
+  return el;
+}
+
+function setBubbleStatus(el, text, err) {
+  const st = el.querySelector(".st");
+  st.textContent = text || "";
+  st.classList.toggle("err", !!err);
+}
+
+function paintProgress(el, frac) {
+  const bars = el.querySelectorAll(".wave i");
+  const n = Math.round(frac * bars.length);
+  bars.forEach((b, i) => b.classList.toggle("on", i < n));
+}
+
+function resetBubble(el) {
+  el.querySelector(".play").innerHTML = ICON.play;
+  paintProgress(el, 0);
+  el.querySelector(".dur").textContent = fmt(Number(el.dataset.seconds || 0));
+}
+
+function togglePlay(el, url, seconds) {
+  el.dataset.seconds = seconds;
+  if (playing && playing.el === el) {
+    if (player.paused) { player.play(); el.querySelector(".play").innerHTML = ICON.pause; }
+    else { player.pause(); el.querySelector(".play").innerHTML = ICON.play; }
+    return;
+  }
+  if (playing) resetBubble(playing.el);
+  playing = { el, seconds };
+  player.src = url;
+  player.play().then(() => { el.querySelector(".play").innerHTML = ICON.pause; })
+    .catch(() => { toast(T.cantPlay); resetBubble(el); playing = null; });
+}
+
+player.addEventListener("timeupdate", () => {
+  if (!playing) return;
+  // Recorded clips often report duration = Infinity, so use the length we measured.
+  const total = Number.isFinite(player.duration) && player.duration > 0 ? player.duration : playing.seconds;
+  paintProgress(playing.el, Math.min(1, player.currentTime / total));
+  playing.el.querySelector(".dur").textContent = fmt(player.currentTime);
+});
+player.addEventListener("ended", () => { if (playing) { resetBubble(playing.el); playing = null; } });
+
+function addIncoming(d) {
+  const bin = atob(d.data);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  const blob = new Blob([bytes], { type: d.type });
+  const canPlay = player.canPlayType(d.type) !== "" || player.canPlayType(d.type.split(";")[0]) !== "";
+  setPartnerRecording(false);
+  addBubble({ mine: false, url: URL.createObjectURL(blob), seconds: d.seconds, status: canPlay ? "" : T.cantPlay, err: !canPlay });
+  ding();
+}
+
+// ---------- Recording ----------
+let rec = null;
+
+function pickMime() {
+  if (!window.MediaRecorder) return null;
+  // AAC in MP4 plays on almost every phone, so prefer it when the browser can record it.
+  const options = ["audio/mp4;codecs=mp4a.40.2", "audio/mp4", "audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus"];
+  return options.find((m) => MediaRecorder.isTypeSupported(m)) || "";
+}
+
+async function startRecording() {
+  if (state !== "chatting" || rec) return;
+  if (!window.MediaRecorder) { toast(T.noRecorder); return; }
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+  } catch { toast(T.noMic); return; }
+  if (state !== "chatting") { stream.getTracks().forEach((t) => t.stop()); return; }
+
+  const mime = pickMime();
+  const opts = { audioBitsPerSecond: 32000 };
+  if (mime) opts.mimeType = mime;
+  const mr = new MediaRecorder(stream, opts);
+  const r = { mr, stream, chunks: [], start: performance.now(), end: 0, cancelled: false, timer: null, raf: 0 };
+  rec = r;
+
+  mr.ondataavailable = (e) => { if (e.data && e.data.size) r.chunks.push(e.data); };
+  mr.onstop = () => finishRecording(r);
+  mr.start(250);
+
+  // Live mic level makes the send button glow.
+  try {
+    if (audioCtx) {
+      const src = audioCtx.createMediaStreamSource(stream);
+      const an = audioCtx.createAnalyser();
+      an.fftSize = 512;
+      src.connect(an);
+      const buf = new Uint8Array(an.fftSize);
+      const send = $("#recSend");
+      const loop = () => {
+        an.getByteTimeDomainData(buf);
+        let sum = 0;
+        for (const v of buf) sum += (v - 128) * (v - 128);
+        send.style.setProperty("--lvl", Math.min(1, Math.sqrt(sum / buf.length) / 40).toFixed(2));
+        r.raf = requestAnimationFrame(loop);
+      };
+      loop();
+      r.src = src;
+    }
+  } catch {}
+
+  $("#recTime").textContent = "0:00";
+  r.timer = setInterval(() => {
+    const s = (performance.now() - r.start) / 1000;
+    $("#recTime").textContent = fmt(Math.floor(s));
+    if (s >= maxSeconds) stopRecording(false);
+  }, 200);
+
+  showBar("Rec");
+  api("recording", { headers: { "x-on": "1" } });
+}
+
+function stopRecording(cancel) {
+  if (!rec) return;
+  rec.cancelled = rec.cancelled || cancel;
+  if (!rec.end) rec.end = performance.now();
+  if (rec.mr.state !== "inactive") rec.mr.stop();
+}
+
+function finishRecording(r) {
+  clearInterval(r.timer);
+  cancelAnimationFrame(r.raf);
+  try { r.src && r.src.disconnect(); } catch {}
+  r.stream.getTracks().forEach((t) => t.stop());
+  $("#recSend").style.setProperty("--lvl", 0);
+  if (rec === r) rec = null;
+
+  if (state === "chatting") { showBar("Chat"); api("recording", { headers: { "x-on": "0" } }); }
+  if (r.cancelled || state !== "chatting") return;
+
+  const seconds = Math.min(maxSeconds, ((r.end || performance.now()) - r.start) / 1000);
+  if (seconds < 0.8) { toast(T.tooShort); return; }
+  const type = r.mr.mimeType || "audio/webm";
+  sendVoice(new Blob(r.chunks, { type }), seconds);
+}
+
+async function sendVoice(blob, seconds) {
+  const el = addBubble({ mine: true, url: URL.createObjectURL(blob), seconds, status: T.sending });
+  const res = await api("voice", { body: blob, headers: { "content-type": blob.type, "x-duration": seconds.toFixed(1) } });
+  if (res.ok) setBubbleStatus(el, "");
+  else {
+    setBubbleStatus(el, res.error === "slow_down" ? T.slow : T.sendFail, true);
+    if (res.error === "slow_down") toast(T.slow);
+  }
+}
+
+// ---------- Buttons ----------
+$("#agree").addEventListener("change", (e) => { $("#startBtn").disabled = !e.target.checked; });
+
+$("#startBtn").addEventListener("click", async () => {
+  // Create the audio context during a tap, so browsers allow sound.
+  try { audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)(); audioCtx.resume(); } catch {}
+  // Ask for the mic now, so people find out early if it's blocked.
+  try {
+    const s = await navigator.mediaDevices.getUserMedia({ audio: true });
+    s.getTracks().forEach((t) => t.stop());
+  } catch { toast(T.noMic); return; }
+  $("#home").classList.add("hidden");
+  $("#chat").classList.remove("hidden");
+  if (!es) connect();
+  find();
+});
+
+$("#micBtn").addEventListener("click", startRecording);
+$("#recSend").addEventListener("click", () => stopRecording(false));
+$("#recCancel").addEventListener("click", () => stopRecording(true));
+$("#newBtn").addEventListener("click", find);
+
+$("#nextBtn").addEventListener("click", () => {
+  if (log.querySelector(".msg") && !confirm(T.confirmNext)) return;
+  find();
+});
+
+$("#reportBtn").addEventListener("click", async () => {
+  if (!confirm(T.confirmReport)) return;
+  clearLog();
+  setState("searching");
+  sys(T.reported);
+  await api("report");
+});
+
+$("#cancelSearch").addEventListener("click", () => {
+  api("leave");
+  setState("ended");
+});
+
+$("#homeBtn").addEventListener("click", () => {
+  api("leave");
+  clearLog();
+  setState("idle");
+  $("#chat").classList.add("hidden");
+  $("#home").classList.remove("hidden");
+});
+
+window.addEventListener("beforeunload", () => { if (es) es.close(); });
+</script>
+</body>
+</html>
